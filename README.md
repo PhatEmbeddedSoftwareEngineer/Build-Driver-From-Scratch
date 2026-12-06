@@ -357,6 +357,12 @@ X: -12, Y: 4, Z: 246
 
 UART1 is configured for **115200 baud, 8-N-1**. Signed integers are formatted manually and transmitted using the polling UART byte-write helper. The current call interval in `feature_interrupt()` is **100 ms**; the firmware also services the UART1 DMA echo path during the same polling cycle.
 
+#### Hardware test result
+
+The screenshot below shows the firmware streaming X/Y/Z readings to a serial terminal on **COM6 at 115200 baud, 8 data bits, no parity, and 1 stop bit (8-N-1)**. The captured samples are approximately X = 31–37, Y = -97 to -99, and Z = 59–62 raw counts. Small variations are visible across the captured samples.
+
+![ADXL345 X, Y, and Z readings displayed in a serial terminal at 115200 baud](docs/images/adxl345-uart-test.png)
+
 To use the driver in another application, initialize the system clock, call `adxl_init()` once, initialize UART1, and then call `run()` periodically:
 
 ```cpp
