@@ -294,77 +294,77 @@ The paths to `arm-none-eabi-gdb` and `JLinkGDBServerCL.exe` in `.vscode/launch.j
 
 ![VS Code paused at a breakpoint while debugging the firmware](docs/images/vscode-debug.png)
 
-### Chapter 11 - Giao tiếp với cảm biến ADXL345
+### Chapter 11 - Sensor Communication: ADXL345 over SPI
 
-Chương này hướng dẫn nối module ADXL345 vào STM32F401RE bằng SPI1, mô tả cấu hình SPI của firmware, cách đọc gia tốc ba trục và cách xem dữ liệu qua UART. Driver dùng truy cập thanh ghi trực tiếp, điều khiển CS bằng GPIO, truyền nhận polling và không phụ thuộc HAL hay `snprintf`.
+This chapter explains how to connect an ADXL345 breakout board to the STM32F401RE using SPI1, describes the firmware's SPI configuration, and shows how to read the three acceleration axes and view them over UART. The driver accesses peripheral registers directly, controls chip select through GPIO, uses polling transfers, and does not depend on HAL or `snprintf`.
 
-Datasheet chính hãng: [Analog Devices ADXL345 Data Sheet (PDF)](https://www.analog.com/media/en/technical-documentation/data-sheets/ADXL345.pdf).
+Official datasheet: [Analog Devices ADXL345 Data Sheet (PDF)](https://www.analog.com/media/en/technical-documentation/data-sheets/ADXL345.pdf).
 
-#### Nhận diện chân trên module
+#### Identifying the breakout-board pins
 
-Ảnh dưới đây là module ADXL345 được dùng làm tham chiếu cho bảng đấu dây:
+The image below shows the ADXL345 breakout board used as the reference for the wiring table:
 
-![Các chân trên module ADXL345: GND, VCC, CS, INT1, INT2, SDO, SDA và SCL](docs/images/adxl345-module.png)
+![ADXL345 breakout board with GND, VCC, CS, INT1, INT2, SDO, SDA, and SCL pins](https://raw.githubusercontent.com/PhatEmbeddedSoftwareEngineer/Build-Driver-From-Scratch/main/docs/images/adxl345-module.png)
 
-#### Bảng nối dây với STM32F401RE
+#### Wiring to the STM32F401RE
 
-| Chân trên module | Nối tới STM32F401RE | Chức năng trong cấu hình SPI này |
+| Breakout-board pin | Connect to STM32F401RE | Function in this SPI setup |
 |---|---|---|
-| GND | GND | Mass chung giữa cảm biến và MCU |
-| VCC | 3.3 V | Cấp nguồn cho module; không cấp 5 V trực tiếp vào cảm biến |
-| CS | PA4 | Chip select mức thấp, do firmware điều khiển bằng GPIO |
+| GND | GND | Common ground between the sensor and MCU |
+| VCC | According to the breakout-board voltage rating | Power the module; verify its input-voltage requirements |
+| CS | PA4 | Active-low chip select, controlled by GPIO |
 | SCL | PA5 | SPI1 SCK, alternate function AF5 |
-| SDO | PA6 | SPI1 MISO: dữ liệu từ cảm biến về MCU |
-| SDA | PA7 | SPI1 MOSI: dữ liệu từ MCU tới cảm biến |
-| INT1 | Không nối | Không sử dụng trong firmware hiện tại |
-| INT2 | Không nối | Không sử dụng trong firmware hiện tại |
+| SDO | PA6 | SPI1 MISO: data from the sensor to the MCU |
+| SDA | PA7 | SPI1 MOSI: data from the MCU to the sensor |
+| INT1 | Not connected | Not used by the current firmware |
+| INT2 | Not connected | Not used by the current firmware |
 
-Đảm bảo GND chung. Trong chế độ SPI, CS ở mức cao khi bus nghỉ và được kéo xuống thấp trong giao dịch để chọn cảm biến. Không nối cố định CS lên VCC như khi dùng I2C; firmware tự điều khiển CS qua PA4.
+Connect the grounds together. In SPI mode, CS is high while the bus is idle and is driven low to select the sensor during a transaction. Do not tie CS permanently high as for I2C operation; the firmware controls it through PA4. Use logic levels compatible with the STM32F401RE.
 
-#### Tham khảo alternate function của STM32F401RE
+#### STM32F401RE alternate-function reference
 
-PA5, PA6 và PA7 được cấu hình thành SPI1 bằng AF5. Bảng dưới đây là bản đồ alternate function đầy đủ của STM32F401RE, hữu ích khi kiểm tra lựa chọn chân ngoại vi:
+PA5, PA6, and PA7 are configured for SPI1 using AF5. The complete alternate-function map below can help when checking peripheral pin assignments:
 
-![Bảng alternate function của các chân STM32F401RE từ AF0 đến AF15](docs/images/alternate-function-mapping.png)
+![STM32F401RE alternate-function mapping table from AF0 through AF15](https://raw.githubusercontent.com/PhatEmbeddedSoftwareEngineer/Build-Driver-From-Scratch/main/docs/images/alternate-function-mapping.png)
 
-#### Cấu hình SPI: CPOL, CPHA và tốc độ
+#### SPI configuration: CPOL, CPHA, and clock rate
 
-SPI1 hoạt động ở **mode 3**:
+SPI1 operates in **mode 3**:
 
-| Tham số | Giá trị | Ý nghĩa |
+| Setting | Value | Meaning |
 |---|---:|---|
-| CPOL | 1 | SCK ở mức cao khi bus nghỉ |
-| CPHA | 1 | Lấy mẫu ở cạnh xuống thứ hai; dữ liệu đổi ở cạnh lên đầu tiên |
-| Bit order | MSB first | Truyền bit có trọng số cao nhất trước |
-| Kích thước frame | 8 bit | Lệnh và dữ liệu được truyền theo byte |
-| Duplex | Full duplex | Mỗi byte truyền đồng thời tạo một byte nhận |
-| NSS | Software-managed | PA4 là GPIO CS riêng, không dùng NSS phần cứng |
-| Prescaler | `/64` | Với APB2 = 84 MHz, SCK xấp xỉ 1.3125 MHz |
+| CPOL | 1 | SCK idles high |
+| CPHA | 1 | Data is sampled on the second (falling) edge and changes on the first (rising) edge |
+| Bit order | MSB first | The most-significant bit is transferred first |
+| Frame size | 8 bits | Commands and data are transferred as bytes |
+| Duplex | Full duplex | Each transmitted byte also clocks one received byte |
+| NSS | Software-managed | PA4 is a separate GPIO chip-select; hardware NSS is not used |
+| Prescaler | `/64` | With APB2 at 84 MHz, SCK is approximately 1.3125 MHz |
 
-Driver đợi TXE trước khi ghi byte, đợi RXNE rồi đọc byte nhận để tránh dữ liệu RX tồn đọng. Khi đọc cảm biến, MCU gửi byte dummy `0x00` để tạo xung clock. Cuối giao dịch driver đợi BSY về 0 rồi mới nhả CS. Đây là các vòng chờ polling đồng bộ; hiện chưa có timeout.
+The driver waits for TXE before writing a byte and waits for RXNE before reading the received byte, preventing unread data from accumulating in the receive path. During a sensor read, the MCU sends `0x00` dummy bytes to generate clock pulses. At the end of a transaction, the driver waits for BSY to clear before releasing CS. These are blocking polling loops and currently have no timeout.
 
-#### Khởi tạo và đọc dữ liệu
+#### Initialization and reading sensor data
 
-`ADXL345::adxl_init()` cấu hình GPIO/SPI1, đặt thanh ghi `DATA_FORMAT` (`0x31`) thành `0x01` để chọn dải ±4 g, đưa `POWER_CTL` (`0x2D`) về standby bằng `0x00`, sau đó bật measurement mode bằng `0x08`.
+`ADXL345::adxl_init()` configures the GPIO pins and SPI1, writes `0x01` to `DATA_FORMAT` (`0x31`) to select the ±4 g range, places `POWER_CTL` (`0x2D`) in standby by writing `0x00`, and then enables measurement mode by writing `0x08`.
 
-Mỗi lần đọc, driver bắt đầu từ `DATAX0` (`0x32`) và lấy liên tiếp sáu byte tới `DATAZ1` trong một giao dịch CS. Lệnh đọc bật read bit và multibyte bit. Từng cặp low/high byte được ghép thành số có dấu 16-bit cho trục X, Y, Z. Giá trị xuất ra là raw counts, chưa chuyển đổi sang g và chưa hiệu chuẩn.
+Each read starts at `DATAX0` (`0x32`) and retrieves six consecutive bytes through `DATAZ1` in a single CS transaction. The read command sets both the read and multibyte bits. The driver combines each low/high byte pair into a signed 16-bit X, Y, or Z value. The output is in raw counts; it is not converted to g or calibrated.
 
-Ứng dụng hiện đọc trực tiếp X/Y/Z, không kiểm tra `DEVID`. Mỗi chu kỳ gửi một dòng qua UART1, ví dụ:
+The application reads X/Y/Z directly without checking `DEVID`. Each poll sends one line through UART1, for example:
 
 ```text
 X: -12, Y: 4, Z: 246
 ```
 
-UART1 được cấu hình **115200 baud, 8-N-1**. Số âm/dương được định dạng thủ công bằng các byte UART polling. Chu kỳ gọi hiện tại trong `feature_interrupt()` là **100 ms**; firmware cũng xử lý luồng echo UART1 DMA trong cùng chu kỳ.
+UART1 is configured for **115200 baud, 8-N-1**. Signed integers are formatted manually and transmitted using the polling UART byte-write helper. The current call interval in `feature_interrupt()` is **100 ms**; the firmware also services the UART1 DMA echo path during the same polling cycle.
 
-Để dùng driver trong ứng dụng khác, khởi tạo clock hệ thống, gọi `adxl_init()` một lần, khởi tạo UART1 rồi gọi `run()` định kỳ:
+To use the driver in another application, initialize the system clock, call `adxl_init()` once, initialize UART1, and then call `run()` periodically:
 
 ```cpp
 ADXL345::getInstance().adxl_init();
 uartPollingMode.uart_init(UART1, 115200);
 
-// Gọi định kỳ sau khi UART1 đã sẵn sàng:
+// Call periodically after UART1 is ready:
 ADXL345::getInstance().run();
 ```
 
-Build hoặc flash thành công chỉ xác nhận firmware được tạo/nạp; cần quan sát giá trị XYZ trên terminal để xác nhận dữ liệu cảm biến thực tế.
+A successful build or flash only confirms that the firmware was built or programmed; inspect the XYZ values in the serial terminal to confirm actual sensor communication.
