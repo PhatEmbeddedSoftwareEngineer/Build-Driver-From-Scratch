@@ -3,6 +3,7 @@
 
 #include "define.h"
 #include "fifo.h"
+
 #define RECEIVE_DMA
 
 #define UART1_TX_BUF_SIZE           1024
@@ -41,7 +42,6 @@ namespace DriverArmCotexM4 {
 
     int uart_local_open(const devfs_handle_t *handle);
     class GPIO {
-
     public:
         static inline void gpio_set_mode(uint16_t pin, uint8_t mode) {
             struct gpio *gpio = GPIO(PINBANK(pin));  // GPIO bank
@@ -62,6 +62,8 @@ namespace DriverArmCotexM4 {
             struct gpio *gpio = GPIO(PINBANK(pin));
             gpio->BSRR = (1U << PINNO(pin)) << (val ? 0 : 16);
         }
+
+        static const GPIO& getInstance();
     };
 
     static inline bool timer_expired(uint32_t *t, uint32_t prd, uint32_t now, uint32_t* start) {
@@ -128,8 +130,6 @@ namespace DriverArmCotexM4 {
         uint32_t s_UartTxRxCount[6] = {0}; // uart1, uart2, uart6
 
         FIFO fifo;
-        
-
     public:
         uint16_t bsp_uart1_get_dma2_stream5_rx_buf_remain_size(void) ;
         void uart_init(struct uart *uart, unsigned long baud);

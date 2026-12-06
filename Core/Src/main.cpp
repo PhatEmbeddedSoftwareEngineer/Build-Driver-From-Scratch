@@ -1,5 +1,7 @@
 #include "Uart.h"
 #include "clock.h"
+#include "adxl345.h"
+
 DriverArmCotexM4::DriverUART uartPollingMode;
 
 
@@ -87,7 +89,7 @@ extern "C" void DMA2_Stream5_IRQHandler()
 void feature_interrupt()
 {
     static uint32_t timer = 0, start = 0;
-    const uint32_t period = 500;
+    const uint32_t period = 100;
     static uint8_t buf[UART1_RX_BUF_SIZE] = {0};
     uint16_t size = 0;
     if (DriverArmCotexM4::timer_expired(&timer, period, DriverArmCotexM4::s_ticks, &start))  // Check if timer expired
@@ -101,6 +103,7 @@ void feature_interrupt()
             uartPollingMode.uart_write(PORT_UART1, buf, size);
             uartPollingMode.uart_poll_dma_tx(PORT_UART1);
         }
+        ADXL345::getInstance().run();
     }
 }
 
@@ -108,6 +111,8 @@ void feature_interrupt()
 int main(void)  
 {
     CLOCK_TREE_DRIVER::ClockSource::instance().clocking_HSE();
+
+    ADXL345::getInstance().adxl_init();
 
 	systick_init(84000000 / 1000); // 1ms tick
 	uartPollingMode.uart_init(UART1, 115200);

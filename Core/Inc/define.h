@@ -4,6 +4,8 @@
 typedef unsigned char uint8_t;
 typedef unsigned short uint16_t;
 typedef unsigned int uint32_t;
+typedef signed short int16_t;
+typedef signed int int32_t;
 
 #define NULL (0)
 #define TRUE 1 
@@ -62,6 +64,12 @@ struct flash {
     volatile uint32_t flash_acr, flash_keyr, flash_optkeyr,
     flash_sr, flash_cr, flash_optcr;
 };
+
+struct spi {
+    volatile uint32_t cr1, reserve, sr, dr, crcpr, rxcrcr, txcrcr, i2scfgr, i2spr;
+};
+
+#define SPI1 ((struct spi *) 0x40013000)
 
 #define RCC ((struct rcc *) 0x40023800)
 #define FLASH ((struct flash *) 0x40023C00 ) 
