@@ -57,7 +57,7 @@ void ADXL345::adxl_write(uint8_t address, uint8_t value) const
 {
 	uint8_t data[2];
 
-	data[0] = address;
+	data[0] = address & 0x3F;
 	data[1] = value;
 
 	const SPI_Driver& spi = SPI_Driver::getInstance();
