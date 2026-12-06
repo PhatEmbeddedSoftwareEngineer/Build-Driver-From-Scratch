@@ -499,3 +499,26 @@ void DriverArmCotexM4::__enable_irq(void)
 {
     __asm volatile ("cpsie i" ::: "memory");
 }
+
+void DriverArmCotexM4::DriverUART::uart_write_int16(int16_t value)
+{
+    uint32_t magnitude = value < 0
+        ? (uint32_t)(-(int32_t)value)
+        : (uint32_t)value;
+    char digits[5];
+    uint8_t count = 0;
+
+    if (value < 0) {
+        uart_write_byte_for_polling(UART1, '-');
+    }
+
+    do {
+        digits[count++] = (char)('0' + (magnitude % 10));
+        magnitude /= 10;
+    } while (magnitude != 0);
+
+    while (count != 0) {
+        uart_write_byte_for_polling(
+            UART1, (uint8_t)digits[--count]);
+    }
+}

@@ -16,6 +16,7 @@
 #define RESET         0x00
 #define MEASUREMODE   0x08
 
+
 class ADXL345
 {
 private:

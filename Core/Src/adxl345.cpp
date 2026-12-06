@@ -4,38 +4,6 @@
 
 extern DriverArmCotexM4::DriverUART uartPollingMode;
 
-namespace {
-void uart_write_text(const char *text)
-{
-    while (*text != '\0') {
-        uartPollingMode.uart_write_byte_for_polling(UART1,
-                                                    (uint8_t)*text++);
-    }
-}
-
-void uart_write_int16(int16_t value)
-{
-    uint32_t magnitude = value < 0
-        ? (uint32_t)(-(int32_t)value)
-        : (uint32_t)value;
-    char digits[5];
-    uint8_t count = 0;
-
-    if (value < 0) {
-        uartPollingMode.uart_write_byte_for_polling(UART1, '-');
-    }
-
-    do {
-        digits[count++] = (char)('0' + (magnitude % 10));
-        magnitude /= 10;
-    } while (magnitude != 0);
-
-    while (count != 0) {
-        uartPollingMode.uart_write_byte_for_polling(
-            UART1, (uint8_t)digits[--count]);
-    }
-}
-}
 
 void ADXL345::adxl_read(uint8_t address, uint8_t *rxdata, uint32_t size) const
 {
@@ -70,10 +38,21 @@ void ADXL345::adxl_write(uint8_t address, uint8_t value) const
 
 void ADXL345::adxl_init() const
 {
+    uint8_t device_id = 0;
     const SPI_Driver& spi = SPI_Driver::getInstance();
     spi.spi_gpio_init();
     spi.spi_config();
 
+    adxl_read(DEVID, &device_id, 1);
+    
+    while (device_id != ADXL345_DEVID)
+    {
+        // Sensor communication error
+        adxl_read(DEVID, &device_id, 1);
+        return;
+    }
+    char buffer[] = "connect ADXL345 sucess\n";
+    uartPollingMode.uart_write_buf(UART1,buffer, sizeof(buffer)-1);
     //set data format in adxl345
 	adxl_write(DATAFORMATAD,DATAFORMAT4G);
 
@@ -93,11 +72,11 @@ void ADXL345::run() const
     int16_t y = (int16_t)(((uint16_t)data_rx[3] << 8) | data_rx[2]);
     int16_t z = (int16_t)(((uint16_t)data_rx[5] << 8) | data_rx[4]);
 
-    uart_write_text("X: ");
-    uart_write_int16(x);
-    uart_write_text(", Y: ");
-    uart_write_int16(y);
-    uart_write_text(", Z: ");
-    uart_write_int16(z);
-    uart_write_text("\r\n");
+    uartPollingMode.uart_write_buf(UART1,"X: ", 3);
+    uartPollingMode.uart_write_int16(x);
+    uartPollingMode.uart_write_buf(UART1,", Y: ",5);
+    uartPollingMode.uart_write_int16(y);
+    uartPollingMode.uart_write_buf(UART1,", Z: ",5);
+    uartPollingMode.uart_write_int16(z);
+    uartPollingMode.uart_write_buf(UART1,"\r\n",2);
 }

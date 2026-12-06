@@ -161,6 +161,7 @@ namespace DriverArmCotexM4 {
         void uart_dmarx_idle_isr(uint8_t uart_id);
         void uart_dmatx_done_isr(uint8_t uart_id);
         void uart_poll_dma_tx(uint8_t uart_id);
+        void uart_write_int16(int16_t value);
     };
 
 };

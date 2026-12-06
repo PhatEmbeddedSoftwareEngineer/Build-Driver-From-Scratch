@@ -112,7 +112,7 @@ int main(void)
 {
     CLOCK_TREE_DRIVER::ClockSource::instance().clocking_HSE();
 
-    ADXL345::getInstance().adxl_init();
+    
 
 	systick_init(84000000 / 1000); // 1ms tick
 	uartPollingMode.uart_init(UART1, 115200);
@@ -121,6 +121,7 @@ int main(void)
     
     uartPollingMode.uart_dma2_init_tx(UART1);
     uartPollingMode.uart_dma2_init_rx(UART1);
+    ADXL345::getInstance().adxl_init();
     while (1)
     {
         feature_interrupt();  // Call feature_interrupt function to check if timer expired
