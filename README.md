@@ -89,12 +89,6 @@ The `GPIO` helpers in [`Core/Inc/Uart.h`](Core/Inc/Uart.h) set a pin's mode, sel
 | USART2 | PA2 | PA3 | AF7 |
 | USART6 | PA11 | PA12 | AF8 |
 
-#### STM32F401RE alternate function mapping
-
-![STM32F401RE alternate function mapping table](docs/images/alternate-function-mapping.png)
-
-The full alternate-function table above shows each GPIO pin's peripheral mapping from AF0 through AF15.
-
 **Try it:** configure PA5 as a GPIO output and set it high or low:
 
 ```cpp
@@ -177,64 +171,7 @@ if (queued != 0) {
 
 For receive, the DMA/USART handlers feed the internal RX FIFO; application code retrieves bytes with `uart_read(PORT_UART1, buffer, sizeof(buffer))`. The vector table must point to `DMA2_Stream5_IRQHandler`, `DMA2_Stream7_IRQHandler`, and `USART1_IRQHandler`; the current project already does this. Do not call the ISR callbacks directly from application code.
 
-### Chapter 8 - ADXL345 accelerometer over SPI
-
-The project includes a register-level SPI1 driver and an ADXL345 driver. The implementation is in [`Core/Src/spi.cpp`](Core/Src/spi.cpp), [`Core/Inc/spi.h`](Core/Inc/spi.h), and [`Core/Src/adxl345.cpp`](Core/Src/adxl345.cpp). It uses direct STM32F401RE peripheral-register access, manual GPIO chip select, polling transfers, and UART1 text output; it does not depend on HAL or `snprintf`.
-
-#### SPI1 pin mapping
-
-| SPI signal | STM32F401RE pin | Configuration |
-|---|---|---|
-| CS (software-controlled) | PA4 | GPIO output, active low |
-| SCK | PA5 | SPI1 alternate function AF5 |
-| MISO / SDO | PA6 | SPI1 alternate function AF5 |
-| MOSI / SDI | PA7 | SPI1 alternate function AF5 |
-
-Connect the ADXL345's CS, SCLK, SDO, and SDA/SDI pins to the corresponding signals above, and share ground with the STM32 board. The sensor must be powered according to the breakout board's specifications. PA4 is driven high while idle and pulled low for each SPI transaction; SPI hardware NSS is not used to select the sensor.
-
-#### SPI configuration: CPOL and CPHA
-
-SPI1 is configured as **SPI mode 3**:
-
-| Setting | Value | Meaning |
-|---|---:|---|
-| CPOL | 1 | SCK idles high when the bus is not transferring |
-| CPHA | 1 | Data is sampled on the second clock edge; data changes on the first edge |
-| Bit order | MSB first | The most-significant bit is transferred first |
-| Frame size | 8 bits | Commands and data are transferred as bytes |
-| Duplex | Full duplex | Each transmitted byte also clocks one received byte |
-| NSS | Software-managed | PA4 is controlled as an ordinary GPIO |
-| Baud prescaler | `/64` | With the configured 84 MHz APB2 clock, SCK is about 1.3125 MHz |
-
-The SPI driver waits for TXE before writing a byte and RXNE before draining the received byte. During a read, it transmits `0x00` dummy bytes to generate the clocks needed by the sensor. It waits for BSY to clear before ending the transaction and releasing CS. These are blocking polling routines; they do not currently use a timeout.
-
-#### Sensor initialization and data path
-
-`ADXL345::adxl_init()` initializes the SPI GPIOs and peripheral, writes `0x01` to `DATA_FORMAT` (`0x31`, ±4 g range), places the device in standby by writing `0x00` to `POWER_CTL` (`0x2D`), then enables measurement mode by writing `0x08` to `POWER_CTL`.
-
-Each application poll reads six consecutive bytes starting at `DATAX0` (`0x32`). The command sets the read bit and the multibyte bit, so the burst covers `DATAX0` through `DATAZ1` under one CS assertion. The driver combines each low/high byte pair into a signed 16-bit X, Y, or Z sample. The values printed are raw sensor counts; no conversion to g or calibration is applied.
-
-The application sends one text line through UART1 for each sensor read:
-
-```text
-X: -12, Y: 4, Z: 246
-```
-
-UART1 uses **115200 baud, 8-N-1**. The integers are formatted manually and transmitted with the existing polling UART byte-write helper, so the ADXL345 output does not require `snprintf`.
-
-**Try it:** the active application initializes the sensor once and calls `ADXL345::run()` from the periodic application loop. The current poll period is **100 ms**. To use the driver in another application, initialize it after setting up the system clock and call `run()` after UART1 has been initialized:
-
-```cpp
-ADXL345::getInstance().adxl_init();
-uartPollingMode.uart_init(UART1, 115200);
-
-// Call periodically after UART1 is ready:
-ADXL345::getInstance().run();
-```
-
-The current `run()` path reads X/Y/Z directly and does not perform a `DEVID` check. A successful build or flash confirms firmware programming, not sensor communication; validate actual sample output on the UART terminal.
-
-### Chapter 9 - Application data flow and two USARTs
+### Chapter 8 - Application data flow and two USARTs
 
 The current `main()` initializes USART1 and USART2 at 115200 baud, configures DMA RX/TX for USART1, and then repeatedly checks the RX FIFO. Every 100 ms, it services received UART data and reads the ADXL345; received UART bytes are queued for USART1 echo, while the accelerometer samples are printed as an XYZ line.
 
@@ -266,7 +203,7 @@ while (1) {
 
 This example is mutually exclusive with the active DMA receive setup on USART1. Connect the host to USART1 RX and connect USART2 TX (PA2) to the receiving device's RX, with grounds shared.
 
-### Chapter 10 - FIFO buffering and interrupt safety
+### Chapter 9 - FIFO buffering and interrupt safety
 
 [`FIFO`](Core/Inc/fifo.h) and [`Core/Src/fifo.cpp`](Core/Src/fifo.cpp) implement a fixed-size circular buffer with read/write pointers, occupied/free-size tracking, and optional lock/unlock callbacks. UART DMA callbacks use the FIFOs to decouple data arrival/transmission from application processing. The UART driver supplies critical-section callbacks that disable and re-enable CPU interrupts while updating FIFO data.
 
@@ -296,7 +233,7 @@ if (queued != 0) {
 
 Both `uart_read()` and `uart_write()` return the number of bytes actually transferred to/from the FIFO. Check that count; a FIFO may have fewer bytes available than requested or insufficient free space.
 
-### Chapter 11 - Startup, vector table, and memory layout
+### Chapter 10 - Startup, vector table, and memory layout
 
 The project supplies its own startup code in [`Core/Src/main.cpp`](Core/Src/main.cpp). The reset handler sets the stack pointer, zeros `.bss`, copies initialized `.data` from Flash to RAM, runs global C++ constructors, and calls `main()`. The vector table includes the initial stack pointer, core exceptions, and STM32F401RE peripheral IRQ handlers.
 
@@ -356,3 +293,78 @@ While paused, use `F10` to step over, `F11` to step into, and the Variables, Wat
 The paths to `arm-none-eabi-gdb` and `JLinkGDBServerCL.exe` in `.vscode/launch.json` are specific to the development machine and may need updating if the toolchains are installed elsewhere.
 
 ![VS Code paused at a breakpoint while debugging the firmware](docs/images/vscode-debug.png)
+
+### Chapter 11 - Giao tiếp với cảm biến ADXL345
+
+Chương này hướng dẫn nối module ADXL345 vào STM32F401RE bằng SPI1, mô tả cấu hình SPI của firmware, cách đọc gia tốc ba trục và cách xem dữ liệu qua UART. Driver dùng truy cập thanh ghi trực tiếp, điều khiển CS bằng GPIO, truyền nhận polling và không phụ thuộc HAL hay `snprintf`.
+
+Datasheet chính hãng: [Analog Devices ADXL345 Data Sheet (PDF)](https://www.analog.com/media/en/technical-documentation/data-sheets/ADXL345.pdf).
+
+#### Nhận diện chân trên module
+
+Ảnh dưới đây là module ADXL345 được dùng làm tham chiếu cho bảng đấu dây:
+
+![Các chân trên module ADXL345: GND, VCC, CS, INT1, INT2, SDO, SDA và SCL](docs/images/adxl345-module.png)
+
+#### Bảng nối dây với STM32F401RE
+
+| Chân trên module | Nối tới STM32F401RE | Chức năng trong cấu hình SPI này |
+|---|---|---|
+| GND | GND | Mass chung giữa cảm biến và MCU |
+| VCC | 3.3 V | Cấp nguồn cho module; không cấp 5 V trực tiếp vào cảm biến |
+| CS | PA4 | Chip select mức thấp, do firmware điều khiển bằng GPIO |
+| SCL | PA5 | SPI1 SCK, alternate function AF5 |
+| SDO | PA6 | SPI1 MISO: dữ liệu từ cảm biến về MCU |
+| SDA | PA7 | SPI1 MOSI: dữ liệu từ MCU tới cảm biến |
+| INT1 | Không nối | Không sử dụng trong firmware hiện tại |
+| INT2 | Không nối | Không sử dụng trong firmware hiện tại |
+
+Đảm bảo GND chung. Trong chế độ SPI, CS ở mức cao khi bus nghỉ và được kéo xuống thấp trong giao dịch để chọn cảm biến. Không nối cố định CS lên VCC như khi dùng I2C; firmware tự điều khiển CS qua PA4.
+
+#### Tham khảo alternate function của STM32F401RE
+
+PA5, PA6 và PA7 được cấu hình thành SPI1 bằng AF5. Bảng dưới đây là bản đồ alternate function đầy đủ của STM32F401RE, hữu ích khi kiểm tra lựa chọn chân ngoại vi:
+
+![Bảng alternate function của các chân STM32F401RE từ AF0 đến AF15](docs/images/alternate-function-mapping.png)
+
+#### Cấu hình SPI: CPOL, CPHA và tốc độ
+
+SPI1 hoạt động ở **mode 3**:
+
+| Tham số | Giá trị | Ý nghĩa |
+|---|---:|---|
+| CPOL | 1 | SCK ở mức cao khi bus nghỉ |
+| CPHA | 1 | Lấy mẫu ở cạnh xuống thứ hai; dữ liệu đổi ở cạnh lên đầu tiên |
+| Bit order | MSB first | Truyền bit có trọng số cao nhất trước |
+| Kích thước frame | 8 bit | Lệnh và dữ liệu được truyền theo byte |
+| Duplex | Full duplex | Mỗi byte truyền đồng thời tạo một byte nhận |
+| NSS | Software-managed | PA4 là GPIO CS riêng, không dùng NSS phần cứng |
+| Prescaler | `/64` | Với APB2 = 84 MHz, SCK xấp xỉ 1.3125 MHz |
+
+Driver đợi TXE trước khi ghi byte, đợi RXNE rồi đọc byte nhận để tránh dữ liệu RX tồn đọng. Khi đọc cảm biến, MCU gửi byte dummy `0x00` để tạo xung clock. Cuối giao dịch driver đợi BSY về 0 rồi mới nhả CS. Đây là các vòng chờ polling đồng bộ; hiện chưa có timeout.
+
+#### Khởi tạo và đọc dữ liệu
+
+`ADXL345::adxl_init()` cấu hình GPIO/SPI1, đặt thanh ghi `DATA_FORMAT` (`0x31`) thành `0x01` để chọn dải ±4 g, đưa `POWER_CTL` (`0x2D`) về standby bằng `0x00`, sau đó bật measurement mode bằng `0x08`.
+
+Mỗi lần đọc, driver bắt đầu từ `DATAX0` (`0x32`) và lấy liên tiếp sáu byte tới `DATAZ1` trong một giao dịch CS. Lệnh đọc bật read bit và multibyte bit. Từng cặp low/high byte được ghép thành số có dấu 16-bit cho trục X, Y, Z. Giá trị xuất ra là raw counts, chưa chuyển đổi sang g và chưa hiệu chuẩn.
+
+Ứng dụng hiện đọc trực tiếp X/Y/Z, không kiểm tra `DEVID`. Mỗi chu kỳ gửi một dòng qua UART1, ví dụ:
+
+```text
+X: -12, Y: 4, Z: 246
+```
+
+UART1 được cấu hình **115200 baud, 8-N-1**. Số âm/dương được định dạng thủ công bằng các byte UART polling. Chu kỳ gọi hiện tại trong `feature_interrupt()` là **100 ms**; firmware cũng xử lý luồng echo UART1 DMA trong cùng chu kỳ.
+
+Để dùng driver trong ứng dụng khác, khởi tạo clock hệ thống, gọi `adxl_init()` một lần, khởi tạo UART1 rồi gọi `run()` định kỳ:
+
+```cpp
+ADXL345::getInstance().adxl_init();
+uartPollingMode.uart_init(UART1, 115200);
+
+// Gọi định kỳ sau khi UART1 đã sẵn sàng:
+ADXL345::getInstance().run();
+```
+
+Build hoặc flash thành công chỉ xác nhận firmware được tạo/nạp; cần quan sát giá trị XYZ trên terminal để xác nhận dữ liệu cảm biến thực tế.
