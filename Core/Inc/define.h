@@ -7,6 +7,9 @@ typedef unsigned int uint32_t;
 typedef signed short int16_t;
 typedef signed int int32_t;
 
+#include "sm/sm_config.h"
+#include "sm/sm_types.h"
+
 #define NULL (0)
 #define TRUE 1 
 #define FALSE 0

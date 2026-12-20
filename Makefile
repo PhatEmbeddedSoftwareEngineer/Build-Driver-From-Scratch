@@ -11,7 +11,7 @@ JLINK_IF ?= SWD
 JLINK_SPEED ?= 1000
 
 CPU_FLAGS := -mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard
-CPPFLAGS := -ICore/Inc
+CPPFLAGS := -ICore/Inc -ICore
 CFLAGS ?= -std=gnu11 -O0 -g3 -Wall -Wextra
 CXXFLAGS ?= -std=gnu++14 -O0 -g3 -Wall -Wextra \
             -fno-exceptions -fno-rtti -fno-use-cxa-atexit
