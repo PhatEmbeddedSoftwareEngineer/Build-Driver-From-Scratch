@@ -5,7 +5,7 @@ Object-oriented programming implemented in C++.
 The APIs have been verified on actual hardware; this repository is currently built for the STM32F401RET6 microcontroller.
 Implementation of advanced communication techniques, including DMA and interrupts.
 
-## Project chapters
+## Part I - Bare-metal drivers
 
 This project uses a bare-metal, register-level design for the STM32F401RE. Peripheral registers are represented by C++ structs mapped to their memory addresses; the drivers configure those registers directly without HAL or Cube-generated startup code.
 
@@ -363,6 +363,10 @@ The screenshot below shows the firmware streaming X/Y/Z readings to a serial ter
 
 ![ADXL345 X, Y, and Z readings displayed in a serial terminal at 115200 baud](docs/images/adxl345-uart-test.png)
 
+The video below shows the bare-metal SPI driver running on the STM32F401RE and streaming live ADXL345 readings to the serial terminal:
+
+[Watch the ADXL345 hardware test video](docs/videos/adxl345-driver-baremetal.mp4)
+
 To use the driver in another application, initialize the system clock, call `adxl_init()` once, initialize UART1, and then call `run()` periodically:
 
 ```cpp
@@ -374,3 +378,18 @@ ADXL345::getInstance().run();
 ```
 
 A successful build or flash only confirms that the firmware was built or programmed; inspect the XYZ values in the serial terminal to confirm actual sensor communication.
+
+## Part II - Event-driven state machine
+
+The next part of the project introduces an event-driven state machine approach to organizing application behavior. Instead of making the main loop responsible for a growing set of condition checks, an event-driven state machine can represent behavior through explicit states, incoming events, and the transitions that connect them. This section is new and currently covers only the initial groundwork.
+
+### Current foundation (work in progress)
+
+For now, the repository contains two foundational headers only:
+
+- [`Core/sm/sm_config.h`](Core/sm/sm_config.h) provides compile-time settings for queue sizes, feature flags, and limits such as the number of states, events, and transitions. The current state/event/transition limits are minimal defaults to allow the types to compile; update them to match the application before defining a real state machine.
+- [`Core/sm/sm_types.h`](Core/sm/sm_types.h) defines the core data types, including event items and queues, state descriptors, transition records, and the state machine context. It also checks that important configuration values are within supported ranges at compile time.
+
+Both headers are included through [`Core/Inc/define.h`](Core/Inc/define.h). The Makefile adds `Core` to the compiler's include search paths so the `sm/...` header paths resolve.
+
+There is not yet a state machine engine, initialization/processing API, application state table, or runtime integration in this repository. The headers establish the configuration and data-model groundwork; the next step is to implement and test the engine, then connect it to an application feature.
