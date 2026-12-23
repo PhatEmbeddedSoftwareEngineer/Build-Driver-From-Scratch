@@ -69,12 +69,12 @@ void SPI_Driver::spi_config() const
     //DISABLE SPI
 	SPI1->cr1 &=~ BIT(6);
 
-    // Set SPI clock to APB2 / 64.
+    // Set SPI clock to APB2 / 32.
 	SPI1->cr1 &= ~BIT(3);
 	SPI1->cr1 &= ~BIT(4);
 	SPI1->cr1 &= ~BIT(5);
 
-	SPI1->cr1 |= BIT(5) | BIT(3);
+	SPI1->cr1 |= BIT(5);
 
     //setting the bus mode
 	SPI1->cr1 |= BIT(0); //CPHA

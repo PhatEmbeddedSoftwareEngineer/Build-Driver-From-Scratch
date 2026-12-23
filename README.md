@@ -294,15 +294,29 @@ The paths to `arm-none-eabi-gdb` and `JLinkGDBServerCL.exe` in `.vscode/launch.j
 
 ![VS Code paused at a breakpoint while debugging the firmware](docs/images/vscode-debug.png)
 
-### Chapter 11 - Sensor Communication: ADXL345 over SPI
+### Chapter 11 - Sensor Communication: ADXL345 and ADXL346 over SPI
 
-This chapter explains how to connect an ADXL345 breakout board to the STM32F401RE using SPI1, describes the firmware's SPI configuration, and shows how to read the three acceleration axes and view them over UART. The driver accesses peripheral registers directly, controls chip select through GPIO, uses polling transfers, and does not depend on HAL or `snprintf`.
+This chapter explains how to connect an ADXL345-family breakout board to the STM32F401RE using SPI1, describes the firmware's SPI configuration, and shows how to read the three acceleration axes and view them over UART. The driver accesses peripheral registers directly, controls chip select through GPIO, uses polling transfers, and does not depend on HAL or `snprintf`.
 
-Official datasheet: [Analog Devices ADXL345 Data Sheet (PDF)](https://www.analog.com/media/en/technical-documentation/data-sheets/ADXL345.pdf).
+Official datasheets: [Analog Devices ADXL345 Data Sheet (PDF)](https://www.analog.com/media/en/technical-documentation/data-sheets/ADXL345.pdf) and [ADXL346 Data Sheet (PDF)](https://www.analog.com/media/en/technical-documentation/data-sheets/ADXL346.pdf).
+
+#### ADXL345 vs. ADXL346
+
+Both parts are three-axis digital accelerometers and support SPI and I²C, but they are not interchangeable without checking the part number and device ID:
+
+| Difference | ADXL345 | ADXL346 |
+|---|---|---|
+| `DEVID` register (`0x00`) | `0xE5` | `0xE6` |
+| Selectable measurement ranges | ±2 g, ±4 g, ±8 g, ±16 g | ±2 g, ±4 g, ±8 g |
+| Firmware identification | Compare the read ID with `ADXL345_DEVID` | Compare the read ID with `ADXL346_DEVID` |
+
+Although both parts provide three-axis digital acceleration data over SPI or I²C, their device IDs and supported ranges differ. Check the exact chip marking and its datasheet when selecting ranges or interpreting output data.
+
+**Current repository target:** although the driver files and class retain the `ADXL345` name, [`Core/Src/adxl345.cpp`](Core/Src/adxl345.cpp) currently waits for `ADXL346_DEVID` (`0xE6`). The current firmware therefore targets an ADXL346; if an ADXL345 returning `0xE5` is connected, initialization will remain in its ID-check loop. The earlier screenshot/video below documents the ADXL345 hardware test and should not be taken as evidence that the current ADXL346 configuration has been tested.
 
 #### Identifying the breakout-board pins
 
-The image below shows the ADXL345 breakout board used as the reference for the wiring table:
+The image below shows the ADXL345 breakout board used as the reference for the wiring table. Confirm the exact model of your own module before using the firmware, especially because the current driver checks for an ADXL346 device ID:
 
 ![ADXL345 breakout board with GND, VCC, CS, INT1, INT2, SDO, SDA, and SCL pins](https://raw.githubusercontent.com/PhatEmbeddedSoftwareEngineer/Build-Driver-From-Scratch/main/docs/images/adxl345-module.png)
 
@@ -339,17 +353,17 @@ SPI1 operates in **mode 3**:
 | Frame size | 8 bits | Commands and data are transferred as bytes |
 | Duplex | Full duplex | Each transmitted byte also clocks one received byte |
 | NSS | Software-managed | PA4 is a separate GPIO chip-select; hardware NSS is not used |
-| Prescaler | `/64` | With APB2 at 84 MHz, SCK is approximately 1.3125 MHz |
+| Prescaler | `/32` | With APB2 at 84 MHz, SCK is approximately 2.625 MHz |
 
 The driver waits for TXE before writing a byte and waits for RXNE before reading the received byte, preventing unread data from accumulating in the receive path. During a sensor read, the MCU sends `0x00` dummy bytes to generate clock pulses. At the end of a transaction, the driver waits for BSY to clear before releasing CS. These are blocking polling loops and currently have no timeout.
 
 #### Initialization and reading sensor data
 
-`ADXL345::adxl_init()` configures the GPIO pins and SPI1, writes `0x01` to `DATA_FORMAT` (`0x31`) to select the ±4 g range, places `POWER_CTL` (`0x2D`) in standby by writing `0x00`, and then enables measurement mode by writing `0x08`.
+`ADXL345::adxl_init()` configures the GPIO pins and SPI1, checks the sensor's `DEVID`, writes `0x01` to `DATA_FORMAT` (`0x31`) to select the ±4 g range, places `POWER_CTL` (`0x2D`) in standby by writing `0x00`, and then enables measurement mode by writing `0x08`. The current source checks for ADXL346 (`0xE6`); an ADXL345 returns `0xE5` and will not pass that check.
 
-Each read starts at `DATAX0` (`0x32`) and retrieves six consecutive bytes through `DATAZ1` in a single CS transaction. The read command sets both the read and multibyte bits. The driver combines each low/high byte pair into a signed 16-bit X, Y, or Z value. The output is in raw counts; it is not converted to g or calibrated.
+Each read starts at `DATAX0` (`0x32`) and retrieves six consecutive bytes through `DATAZ1` in a single CS transaction. The read command sets both the read and multibyte bits. The driver combines each low/high byte pair into a signed 16-bit X, Y, or Z value. The output is in raw counts; it is not converted to g or calibrated. Initialization checks `DEVID` and waits for the configured ADXL346 ID before enabling measurements; a connected ADXL345 will not pass that check.
 
-The application reads X/Y/Z directly without checking `DEVID`. Each poll sends one line through UART1, for example:
+Once initialization succeeds, each poll reads X/Y/Z and sends one line through UART1, for example:
 
 ```text
 X: -12, Y: 4, Z: 246
@@ -363,7 +377,7 @@ The screenshot below shows the firmware streaming X/Y/Z readings to a serial ter
 
 ![ADXL345 X, Y, and Z readings displayed in a serial terminal at 115200 baud](docs/images/adxl345-uart-test.png)
 
-The video below shows the bare-metal SPI driver running on the STM32F401RE and streaming live ADXL345 readings to the serial terminal:
+This video records the earlier bare-metal SPI test using an ADXL345 and shows live readings on the serial terminal. It predates the current source change to expect the ADXL346 device ID:
 
 [Watch the ADXL345 hardware test video](docs/videos/adxl345-driver-baremetal.mp4)
 
