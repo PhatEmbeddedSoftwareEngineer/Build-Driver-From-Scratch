@@ -4,6 +4,9 @@
 
 extern DriverArmCotexM4::DriverUART uartPollingMode;
 
+static inline void spin(volatile uint32_t count) {
+  while (count--) asm("nop");
+}
 
 void ADXL345::adxl_read(uint8_t address, uint8_t *rxdata, uint32_t size) const
 {
@@ -45,11 +48,12 @@ void ADXL345::adxl_init() const
 
     adxl_read(DEVID, &device_id, 1);
     
-    while (device_id != ADXL345_DEVID)
+    while (device_id != ADXL346_DEVID)
     {
         // Sensor communication error
         adxl_read(DEVID, &device_id, 1);
-        return;
+        spin(100);
+        //return;
     }
     char buffer[] = "connect ADXL345 sucess\n";
     uartPollingMode.uart_write_buf(UART1,buffer, sizeof(buffer)-1);

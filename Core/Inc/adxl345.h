@@ -11,6 +11,7 @@
 #define START_ADD 0x32
 #define DEVID         0x00
 #define ADXL345_DEVID 0xE5
+#define ADXL346_DEVID 0xE6
 
 #define POWERCTRL     0x2D
 #define RESET         0x00
