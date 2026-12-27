@@ -57,8 +57,13 @@ void ADXL345::adxl_init() const
     }
     char buffer[] = "connect ADXL345 sucess\n";
     uartPollingMode.uart_write_buf(UART1,buffer, sizeof(buffer)-1);
+
+    adxl345_set_rate(ADXL345_RATE_100);
+    adxl345_set_spi_wire(ADXL345_SPI_WIRE_4);
+    adxl345_set_interrupt_active_level(ADXL345_INTERRUPT_ACTIVE_LEVEL_LOW);
+    adxl345_set_full_resolution(ADXL345_BOOL_TRUE);
     //set data format in adxl345
-	adxl_write(DATAFORMATAD,DATAFORMAT4G);
+	adxl_write(DATAFORMATAD,DATAFORMAT16G); // +-4g
 
     adxl_write(POWERCTRL,RESET);
 
@@ -83,4 +88,44 @@ void ADXL345::run() const
     uartPollingMode.uart_write_buf(UART1,", Z: ",5);
     uartPollingMode.uart_write_int16(z);
     uartPollingMode.uart_write_buf(UART1,"\r\n",2);
+}
+
+void ADXL345::adxl345_set_rate(adxl345_rate_t rate) const
+{
+    uint8_t _byte;
+    this->adxl_read(ADXL345_REG_BW_RATE, &_byte, 1);
+    _byte &= ~(0x1F);                                                                         /* clear rate */
+    _byte |= rate;  
+
+    this->adxl_write(ADXL345_REG_BW_RATE, _byte);
+}
+
+void ADXL345::adxl345_set_spi_wire(adxl345_spi_wire_t wire) const
+{
+    uint8_t _byte;
+    this->adxl_read(DATAFORMATAD, &_byte, 1);
+    _byte &= ~(1 << 6);                                                                       /* clear rate */
+    _byte |= (wire << 6);
+
+    this->adxl_write(DATAFORMATAD, _byte);
+}
+
+void ADXL345::adxl345_set_interrupt_active_level(adxl345_interrupt_active_level_t active_level) const
+{
+    uint8_t _byte;
+    this->adxl_read(DATAFORMATAD, &_byte, 1);
+    _byte &= ~(1 << 5);                                                                       /* clear rate */
+    _byte |= (active_level << 5);
+
+    this->adxl_write(DATAFORMATAD, _byte);
+}
+
+void ADXL345::adxl345_set_full_resolution(adxl345_bool_t enable) const
+{
+    uint8_t _byte;
+    this->adxl_read(DATAFORMATAD, &_byte, 1);
+    _byte &= ~(1 << 3);                                                                       /* clear rate */
+    _byte |= (enable << 3);
+
+    this->adxl_write(DATAFORMATAD, _byte);
 }
