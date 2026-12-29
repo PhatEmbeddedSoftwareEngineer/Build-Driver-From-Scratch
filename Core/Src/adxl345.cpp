@@ -63,7 +63,7 @@ void ADXL345::adxl_init() const
     adxl345_set_interrupt_active_level(ADXL345_INTERRUPT_ACTIVE_LEVEL_LOW);
     adxl345_set_full_resolution(ADXL345_BOOL_TRUE);
     //set data format in adxl345
-	adxl_write(DATAFORMATAD,DATAFORMAT16G); // +-4g
+    adxl345_set_data_format(DATAFORMAT16G);// +-16g
 
     adxl_write(POWERCTRL,RESET);
 
@@ -126,6 +126,15 @@ void ADXL345::adxl345_set_full_resolution(adxl345_bool_t enable) const
     this->adxl_read(DATAFORMATAD, &_byte, 1);
     _byte &= ~(1 << 3);                                                                       /* clear rate */
     _byte |= (enable << 3);
+
+    this->adxl_write(DATAFORMATAD, _byte);
+}
+
+void ADXL345::adxl345_set_data_format(uint8_t range) const
+{
+    uint8_t _byte;
+    this->adxl_read(DATAFORMATAD, &_byte, 1);                                                                       /* clear rate */
+    _byte |= (range);
 
     this->adxl_write(DATAFORMATAD, _byte);
 }

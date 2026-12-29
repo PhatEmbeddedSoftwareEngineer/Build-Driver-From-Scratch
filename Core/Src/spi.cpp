@@ -27,6 +27,9 @@ void SPI_Driver::spi_receive(uint8_t *data, uint32_t size) const
 {
     while(size)
 	{
+		// wait for txe empty
+		while ((SPI1->sr & BIT(1)) == 0);
+
 		SPI1->dr=0;//DUMMYDATA
 
 		//wait for receive buffer empty

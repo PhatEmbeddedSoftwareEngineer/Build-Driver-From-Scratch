@@ -82,6 +82,7 @@ public:
 
     void adxl345_set_interrupt_active_level(adxl345_interrupt_active_level_t active_level) const;
     void adxl345_set_full_resolution(adxl345_bool_t enable) const;
+    void adxl345_set_data_format(uint8_t range) const;
 
     static const ADXL345& getInstance()
     {
