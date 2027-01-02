@@ -24,6 +24,12 @@
 #define THRESH_ACT  0x24
 #define INT_ENABLE 0x2E
 #define INT_SOURCE 0x30
+#define THRESH_TAP 0x1D
+#define DUR        0x21
+#define WINDOW     0x23
+#define LATEN      0x22
+#define TAP_AXES   0x2A 
+#define AXES_X_Y_Z BIT(0) | BIT(1) | BIT(2)
 
 
 typedef enum
@@ -94,8 +100,12 @@ public:
     void adxl345_activity_mode(uint8_t mode) const;
     void adxl345_set_thresh_adct(uint8_t time) const;
     void adxl345_set_int_enable(uint8_t bit) const;
-
-    uint8_t getStatus_Activity() const;
+    void set_reg_thresh_tap(uint8_t range) const;
+    void set_reg_dur(uint8_t range) const;
+    uint8_t getInterruptSource() const;
+    void set_reg_window(uint8_t range) const ;
+    void set_reg_laten(uint8_t range) const ;
+    void set_reg_tap_axes(uint8_t mode) const ;
 
     static const ADXL345& getInstance()
     {

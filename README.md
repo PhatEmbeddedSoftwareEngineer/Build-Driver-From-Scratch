@@ -406,6 +406,8 @@ With AC coupling selected, movement is detected from acceleration changes rather
 
 [Watch the ADXL345 double-tap detection test](docs/videos/double-tap-adxl345.mp4)
 
+Double-tap gestures are commonly used as a simple input on phones and smartwatches. Depending on the device and its software, a detected gesture can wake the display or invoke a shortcut or other quick action. This project demonstrates the sensor-level gesture detection and reports it over UART; it does not connect to or control a phone or smartwatch.
+
 The double-tap feature uses these ADXL345 registers:
 
 | Register | Address | Firmware setting | Purpose |

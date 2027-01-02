@@ -104,9 +104,16 @@ void feature_interrupt()
             uartPollingMode.uart_poll_dma_tx(PORT_UART1);
         }
         ADXL345::getInstance().run();
-        if( ADXL345::getInstance().getStatus_Activity() & BIT(4))
+        const uint8_t interrupt_source =
+            ADXL345::getInstance().getInterruptSource();
+        if(interrupt_source & BIT(4))
         {
             char buffer[] = "has activity\n";
+            uartPollingMode.uart_write_buf(UART2,buffer, sizeof(buffer)-1);
+        }
+        if(interrupt_source & BIT(5))
+        {
+            char buffer[] = "Double tap\n";
             uartPollingMode.uart_write_buf(UART2,buffer, sizeof(buffer)-1);
         }
     }

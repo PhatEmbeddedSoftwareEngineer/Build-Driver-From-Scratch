@@ -65,10 +65,15 @@ void ADXL345::adxl_init() const
     //set data format in adxl345
     adxl345_set_data_format(DATAFORMAT16G);// +-16g
     adxl345_activity_mode(AC_COUPLE_ACTIVITY);
-    adxl345_set_thresh_adct(10); // 625mg/lsb
-    adxl345_set_int_enable(BIT(4));
+    adxl345_set_thresh_adct(10); // Activity threshold: 10 * 62.5 mg = 625 mg
+    adxl345_set_int_enable(BIT(4)); // Enable activity source
+    set_reg_thresh_tap(24); // Tap threshold: 24 * 62.5 mg = 1.5 g
+    set_reg_dur(40); // Maximum tap duration: 40 * 625 us = 25 ms
+    set_reg_window(200); // Second-tap window: 200 * 1.25 ms = 250 ms
+    set_reg_laten(16); // Ignore second tap for 16 * 1.25 ms = 20 ms
+    set_reg_tap_axes(AXES_X_Y_Z); // Enable tap detection on X, Y, and Z
+    adxl345_set_int_enable(BIT(5)); // Enable double-tap source
 
-    
 
     //measure mode in power ctrl
 	adxl345_reg_power_ctl(MEASUREMODE);
@@ -188,9 +193,47 @@ void ADXL345::adxl345_set_int_enable(uint8_t bit) const
     this->adxl_write(INT_ENABLE, _byte);   
 }
 
-uint8_t ADXL345::getStatus_Activity() const 
+uint8_t ADXL345::getInterruptSource() const
 {
     uint8_t _byte;
     this->adxl_read(INT_SOURCE, &_byte, 1);
     return _byte;
+}
+
+void ADXL345::set_reg_thresh_tap(uint8_t range) const 
+{
+    uint8_t _byte;
+    _byte = range;
+    this->adxl_write(THRESH_TAP, _byte);   
+}
+
+void ADXL345::set_reg_dur(uint8_t range) const 
+{
+    uint8_t _byte;
+    _byte = range;
+    this->adxl_write(DUR, _byte);   
+}
+
+void ADXL345::set_reg_window(uint8_t range) const 
+{
+    uint8_t _byte;
+    _byte = range;
+    this->adxl_write(WINDOW, _byte);   
+}
+
+void ADXL345::set_reg_laten(uint8_t range) const 
+{
+    uint8_t _byte;
+    _byte = range;
+    this->adxl_write(LATEN, _byte);  
+}
+
+void ADXL345::set_reg_tap_axes(uint8_t mode) const 
+{
+    uint8_t _byte;
+    this->adxl_read(TAP_AXES, &_byte, 1);
+   _byte &= ~ ( mode);
+    _byte |= mode;
+
+    this->adxl_write(TAP_AXES, _byte);
 }
