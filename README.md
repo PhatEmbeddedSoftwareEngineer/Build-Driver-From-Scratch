@@ -353,23 +353,29 @@ SPI1 operates in **mode 3**:
 | Frame size | 8 bits | Commands and data are transferred as bytes |
 | Duplex | Full duplex | Each transmitted byte also clocks one received byte |
 | NSS | Software-managed | PA4 is a separate GPIO chip-select; hardware NSS is not used |
-| Prescaler | `/32` | With APB2 at 84 MHz, SCK is approximately 2.625 MHz |
+| Prescaler | `/64` | With APB2 at 84 MHz, SCK is approximately 1.3125 MHz |
 
 The driver waits for TXE before writing a byte and waits for RXNE before reading the received byte, preventing unread data from accumulating in the receive path. During a sensor read, the MCU sends `0x00` dummy bytes to generate clock pulses. At the end of a transaction, the driver waits for BSY to clear before releasing CS. These are blocking polling loops and currently have no timeout.
 
 #### Initialization and reading sensor data
 
-`ADXL345::adxl_init()` configures the GPIO pins and SPI1, checks the sensor's `DEVID`, writes `0x01` to `DATA_FORMAT` (`0x31`) to select the ±4 g range, places `POWER_CTL` (`0x2D`) in standby by writing `0x00`, and then enables measurement mode by writing `0x08`. The current source checks for ADXL346 (`0xE6`); an ADXL345 returns `0xE5` and will not pass that check.
+`ADXL345::adxl_init()` configures the SPI1 GPIO pins and peripheral, places `POWER_CTL` (`0x2D`) in standby, selects 100 Hz output, four-wire SPI, active-low interrupts, full-resolution mode, and the ±16 g range, then configures activity detection and enables measurement mode. Device-ID checking is currently disabled in the source.
 
-Each read starts at `DATAX0` (`0x32`) and retrieves six consecutive bytes through `DATAZ1` in a single CS transaction. The read command sets both the read and multibyte bits. The driver combines each low/high byte pair into a signed 16-bit X, Y, or Z value. The output is in raw counts; it is not converted to g or calibrated. Initialization checks `DEVID` and waits for the configured ADXL346 ID before enabling measurements; a connected ADXL345 will not pass that check.
+Each read starts at `DATAX0` (`0x32`) and retrieves six consecutive bytes through `DATAZ1` in a single CS transaction. The read command sets both the read and multibyte bits. The driver combines each low/high byte pair into a signed 16-bit X, Y, or Z value. The output is in raw counts; it is not converted to g or calibrated.
 
-Once initialization succeeds, each poll reads X/Y/Z and sends one line through UART1, for example:
+Once initialization succeeds, each poll reads X/Y/Z and sends one line through UART2, for example:
 
 ```text
 X: -12, Y: 4, Z: 246
 ```
 
-UART1 is configured for **115200 baud, 8-N-1**. Signed integers are formatted manually and transmitted using the polling UART byte-write helper. The current call interval in `feature_interrupt()` is **100 ms**; the firmware also services the UART1 DMA echo path during the same polling cycle.
+UART2 is configured for **115200 baud, 8-N-1**. Signed integers are formatted manually and transmitted using the polling UART byte-write helper. The current call interval in `feature_interrupt()` is **100 ms**; the firmware also services the UART1 DMA echo path during the same polling cycle.
+
+#### Activity detection milestone
+
+**Hardware test passed:** ADXL345 activity detection now reports `has activity` on UART2 when the activity source is detected. For the demo, gently touch or tap the sensor module; that movement should trigger the message. The firmware enables AC-coupled activity detection on all three axes using `ACT_INACT_CTL` (`0x27`), sets `THRESH_ACT` (`0x24`) to 10 counts (approximately 625 mg at 62.5 mg/LSB), enables the activity source in `INT_ENABLE` (`0x2E`, bit 4), and polls `INT_SOURCE` (`0x30`) every 100 ms. The interrupt output pins are not required for this polling-based check.
+
+[Watch the ADXL345 activity detection test](docs/videos/adxl345-activity-detection.mp4)
 
 #### Hardware test result
 
@@ -377,17 +383,17 @@ The screenshot below shows the firmware streaming X/Y/Z readings to a serial ter
 
 ![ADXL345 X, Y, and Z readings displayed in a serial terminal at 115200 baud](docs/images/adxl345-uart-test.png)
 
-This video records the earlier bare-metal SPI test using an ADXL345 and shows live readings on the serial terminal. It predates the current source change to expect the ADXL346 device ID:
+This video records an earlier bare-metal SPI test using an ADXL345 and shows live readings on the serial terminal. It predates the current UART2 output and activity-detection test:
 
 [Watch the ADXL345 hardware test video](docs/videos/adxl345-driver-baremetal.mp4)
 
-To use the driver in another application, initialize the system clock, call `adxl_init()` once, initialize UART1, and then call `run()` periodically:
+To use the driver in another application, initialize the system clock, call `adxl_init()` once, initialize UART2, and then call `run()` periodically:
 
 ```cpp
 ADXL345::getInstance().adxl_init();
-uartPollingMode.uart_init(UART1, 115200);
+uartPollingMode.uart_init(UART2, 115200);
 
-// Call periodically after UART1 is ready:
+// Call periodically after UART2 is ready:
 ADXL345::getInstance().run();
 ```
 
