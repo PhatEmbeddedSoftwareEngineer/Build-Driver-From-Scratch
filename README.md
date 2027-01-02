@@ -400,6 +400,26 @@ With AC coupling selected, movement is detected from acceleration changes rather
 
 [Watch the ADXL345 activity detection test](docs/videos/adxl345-activity-detection.mp4)
 
+#### Double-tap detection milestone
+
+**Hardware test passed:** two quick taps on the sensor module trigger the `Double tap` message on UART2. The recorded test video demonstrates the feature:
+
+[Watch the ADXL345 double-tap detection test](docs/videos/double-tap-adxl345.mp4)
+
+The double-tap feature uses these ADXL345 registers:
+
+| Register | Address | Firmware setting | Purpose |
+|---|---:|---|---|
+| `THRESH_TAP` | `0x1D` | `24` counts | Tap acceleration threshold: about 1.5 g at 62.5 mg/LSB |
+| `DUR` | `0x21` | `40` | Maximum tap duration above threshold: 25 ms at 625 µs/LSB |
+| `LATENT` | `0x22` | `16` | Ignores a second tap for the first 20 ms after the first tap |
+| `WINDOW` | `0x23` | `200` | Opens a 250 ms window after `LATENT` for the second tap |
+| `TAP_AXES` | `0x2A` | `0x07` | Enables tap detection on X, Y, and Z |
+| `INT_ENABLE` | `0x2E` | Bit 5 (`DOUBLE_TAP`) | Enables the double-tap interrupt source |
+| `INT_SOURCE` | `0x30` | Read bit 5 | Reports a detected double tap; reading clears the latched source |
+
+With these timing values, the second tap should occur approximately **20–270 ms** after the first and both taps must exceed the configured threshold. A single tap will not trigger this message. The main loop polls `INT_SOURCE` every **100 ms** and writes `Double tap` through UART2 when bit 5 is set; therefore, reporting may take up to about 100 ms after the sensor detects the event, plus UART transmission time. This implementation polls the status register and does not require wiring INT1 or INT2 to the MCU.
+
 To use the driver in another application, initialize the system clock, call `adxl_init()` once, initialize UART2, and then call `run()` periodically:
 
 ```cpp
