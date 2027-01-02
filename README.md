@@ -371,12 +371,6 @@ X: -12, Y: 4, Z: 246
 
 UART2 is configured for **115200 baud, 8-N-1**. Signed integers are formatted manually and transmitted using the polling UART byte-write helper. The current call interval in `feature_interrupt()` is **100 ms**; the firmware also services the UART1 DMA echo path during the same polling cycle.
 
-#### Activity detection milestone
-
-**Hardware test passed:** ADXL345 activity detection now reports `has activity` on UART2 when the activity source is detected. For the demo, gently touch or tap the sensor module; that movement should trigger the message. The firmware enables AC-coupled activity detection on all three axes using `ACT_INACT_CTL` (`0x27`), sets `THRESH_ACT` (`0x24`) to 10 counts (approximately 625 mg at 62.5 mg/LSB), enables the activity source in `INT_ENABLE` (`0x2E`, bit 4), and polls `INT_SOURCE` (`0x30`) every 100 ms. The interrupt output pins are not required for this polling-based check.
-
-[Watch the ADXL345 activity detection test](docs/videos/adxl345-activity-detection.mp4)
-
 #### Hardware test result
 
 The screenshot below shows the firmware streaming X/Y/Z readings to a serial terminal on **COM6 at 115200 baud, 8 data bits, no parity, and 1 stop bit (8-N-1)**. The captured samples are approximately X = 31–37, Y = -97 to -99, and Z = 59–62 raw counts. Small variations are visible across the captured samples.
@@ -386,6 +380,12 @@ The screenshot below shows the firmware streaming X/Y/Z readings to a serial ter
 This video records an earlier bare-metal SPI test using an ADXL345 and shows live readings on the serial terminal. It predates the current UART2 output and activity-detection test:
 
 [Watch the ADXL345 hardware test video](docs/videos/adxl345-driver-baremetal.mp4)
+
+#### Activity detection milestone
+
+**Hardware test passed:** ADXL345 activity detection now reports `has activity` on UART2 when the activity source is detected. For the demo, gently touch or tap the sensor module; that movement should trigger the message. The firmware enables AC-coupled activity detection on all three axes using `ACT_INACT_CTL` (`0x27`), sets `THRESH_ACT` (`0x24`) to 10 counts (approximately 625 mg at 62.5 mg/LSB), enables the activity source in `INT_ENABLE` (`0x2E`, bit 4), and polls `INT_SOURCE` (`0x30`) every 100 ms. The interrupt output pins are not required for this polling-based check.
+
+[Watch the ADXL345 activity detection test](docs/videos/adxl345-activity-detection.mp4)
 
 To use the driver in another application, initialize the system clock, call `adxl_init()` once, initialize UART2, and then call `run()` periodically:
 
