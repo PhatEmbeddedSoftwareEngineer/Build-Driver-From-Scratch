@@ -30,6 +30,9 @@
 #define LATEN      0x22
 #define TAP_AXES   0x2A 
 #define AXES_X_Y_Z BIT(0) | BIT(1) | BIT(2)
+#define THRESH_FF  0x28
+#define TIME_FF    0x29
+
 
 
 typedef enum
@@ -106,6 +109,8 @@ public:
     void set_reg_window(uint8_t range) const ;
     void set_reg_laten(uint8_t range) const ;
     void set_reg_tap_axes(uint8_t mode) const ;
+    void set_reg_thresh_ff(uint8_t range) const ;
+    void set_reg_time_ff(uint8_t time) const ;
 
     static const ADXL345& getInstance()
     {

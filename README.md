@@ -422,6 +422,21 @@ The double-tap feature uses these ADXL345 registers:
 
 With these timing values, the second tap should occur approximately **20–270 ms** after the first and both taps must exceed the configured threshold. A single tap will not trigger this message. The main loop polls `INT_SOURCE` every **100 ms** and writes `Double tap` through UART2 when bit 5 is set; therefore, reporting may take up to about 100 ms after the sensor detects the event, plus UART transmission time. This implementation polls the status register and does not require wiring INT1 or INT2 to the MCU.
 
+#### Free-fall detection
+
+The firmware also configures the ADXL345 free-fall source. A free-fall event means that the measured acceleration on all three axes stays below the configured threshold for the required time; it is not, by itself, a determination that a person has fallen. This sensor-level signal can be used as an input to a wearable or phone feature, such as starting a fall-response workflow, but this project only reports the event over UART2.
+
+| Register | Address | Firmware setting | Purpose |
+|---|---:|---|---|
+| `THRESH_FF` | `0x28` | `5` counts | Free-fall acceleration threshold: about 312.5 mg at 62.5 mg/LSB |
+| `TIME_FF` | `0x29` | `20` counts | Requires the condition for 100 ms at 5 ms/LSB |
+| `INT_ENABLE` | `0x2E` | Bit 2 (`FREE_FALL`) | Enables the free-fall status source |
+| `INT_SOURCE` | `0x30` | Read bit 2 | Reports free fall; reading clears the latched source |
+
+`BW_RATE` is configured for 100 Hz, so acceleration samples arrive every 10 ms. The free-fall condition must persist for about **100 ms** before the sensor sets its status bit. The main loop reads `INT_SOURCE` once every **100 ms** and checks bits 2, 4, and 5 from that same snapshot; this matters because reading `INT_SOURCE` clears its latched event flags. The UART message is `Free fall`, with up to about 100 ms of additional polling delay after the sensor recognizes the event. The firmware polls the status register, so INT1/INT2 do not need to be connected.
+
+The firmware configuration builds, but free-fall behavior still needs to be verified on hardware. Do not drop the board to test it; use a controlled, secured setup.
+
 To use the driver in another application, initialize the system clock, call `adxl_init()` once, initialize UART2, and then call `run()` periodically:
 
 ```cpp

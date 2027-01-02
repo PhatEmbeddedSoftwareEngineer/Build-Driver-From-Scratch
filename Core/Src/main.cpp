@@ -106,6 +106,11 @@ void feature_interrupt()
         ADXL345::getInstance().run();
         const uint8_t interrupt_source =
             ADXL345::getInstance().getInterruptSource();
+        if(interrupt_source & BIT(2))
+        {
+            char buffer[] = "Free fall\n";
+            uartPollingMode.uart_write_buf(UART2,buffer, sizeof(buffer)-1);
+        }
         if(interrupt_source & BIT(4))
         {
             char buffer[] = "has activity\n";

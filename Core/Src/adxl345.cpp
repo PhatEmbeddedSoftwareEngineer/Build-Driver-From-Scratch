@@ -66,14 +66,14 @@ void ADXL345::adxl_init() const
     adxl345_set_data_format(DATAFORMAT16G);// +-16g
     adxl345_activity_mode(AC_COUPLE_ACTIVITY);
     adxl345_set_thresh_adct(10); // Activity threshold: 10 * 62.5 mg = 625 mg
-    adxl345_set_int_enable(BIT(4)); // Enable activity source
     set_reg_thresh_tap(24); // Tap threshold: 24 * 62.5 mg = 1.5 g
     set_reg_dur(40); // Maximum tap duration: 40 * 625 us = 25 ms
     set_reg_window(200); // Second-tap window: 200 * 1.25 ms = 250 ms
     set_reg_laten(16); // Ignore second tap for 16 * 1.25 ms = 20 ms
     set_reg_tap_axes(AXES_X_Y_Z); // Enable tap detection on X, Y, and Z
-    adxl345_set_int_enable(BIT(5)); // Enable double-tap source
-
+    set_reg_thresh_ff(5); // Free-fall threshold: 5 * 62.5 mg = 312.5 mg
+    set_reg_time_ff(20); // Free-fall duration: 20 * 5 ms = 100 ms
+    adxl345_set_int_enable(BIT(4) | BIT(5) | BIT(2));
 
     //measure mode in power ctrl
 	adxl345_reg_power_ctl(MEASUREMODE);
@@ -236,4 +236,18 @@ void ADXL345::set_reg_tap_axes(uint8_t mode) const
     _byte |= mode;
 
     this->adxl_write(TAP_AXES, _byte);
+}
+
+void ADXL345::set_reg_thresh_ff(uint8_t range) const
+{
+    uint8_t _byte;
+    _byte = range;
+    this->adxl_write(THRESH_FF, _byte);
+}
+
+void ADXL345::set_reg_time_ff(uint8_t range) const
+{
+    uint8_t _byte;
+    _byte = range;
+    this->adxl_write(TIME_FF, _byte);
 }
