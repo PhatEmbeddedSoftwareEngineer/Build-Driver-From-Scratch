@@ -25,43 +25,36 @@ void SPI_Driver::cs_disable(void) const
 
 void SPI_Driver::spi_receive(uint8_t *data, uint32_t size) const
 {
-    while(size)
-	{
-		// wait for txe empty
-		while ((SPI1->sr & BIT(1)) == 0);
+    volatile uint8_t *data_register =
+        reinterpret_cast<volatile uint8_t *>(&SPI1->dr);
 
-		SPI1->dr=0;//DUMMYDATA
+    while (size != 0)
+    {
+        while ((SPI1->sr & BIT(1)) == 0) {}
+        *data_register = 0;
+        while ((SPI1->sr & BIT(0)) == 0) {}
+        *data++ = *data_register;
+        --size;
+    }
 
-		//wait for receive buffer empty
-		while((SPI1->sr & (1U<<0))==0);
-
-		*data++ = SPI1->dr;
-
-		size--;
-	}
+    while ((SPI1->sr & BIT(7)) != 0) {}
 }
 
 void SPI_Driver::spi_transmit(const uint8_t *data, uint32_t size) const
 {
-    uint32_t i=0;
-	uint8_t temp;
-	while(i<size)
-	{
-		while((SPI1->sr & (1U<<1))==0);//CHECK TRASMIT BUFFER EMPTY
+    volatile uint8_t *data_register =
+        reinterpret_cast<volatile uint8_t *>(&SPI1->dr);
 
-		SPI1->dr = data[i];
+    while (size != 0)
+    {
+        while ((SPI1->sr & BIT(1)) == 0) {}
+        *data_register = *data++;
+        while ((SPI1->sr & BIT(0)) == 0) {}
+        (void)*data_register;
+        --size;
+    }
 
-		i++;
-	}
-	while((SPI1->sr & (1U<<1))==0);//CHECK TRASMIT BUFFER EMPTY
-
-	//waiting busy
-	while((SPI1->sr & (1U<<7))!=0);
-
-
-	//clearing overrun flag
-	temp=SPI1->dr;
-	temp=SPI1->sr;
+    while ((SPI1->sr & BIT(7)) != 0) {}
 }
 
 void SPI_Driver::spi_config() const
@@ -72,12 +65,13 @@ void SPI_Driver::spi_config() const
     //DISABLE SPI
 	SPI1->cr1 &=~ BIT(6);
 
-    // Set SPI clock to APB2 / 32.
+    // Set SPI clock to APB2 / 64.
 	SPI1->cr1 &= ~BIT(3);
 	SPI1->cr1 &= ~BIT(4);
 	SPI1->cr1 &= ~BIT(5);
 
 	SPI1->cr1 |= BIT(5);
+	SPI1->cr1 |= BIT(3);
 
     //setting the bus mode
 	SPI1->cr1 |= BIT(0); //CPHA

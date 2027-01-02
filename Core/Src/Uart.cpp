@@ -28,9 +28,9 @@ static const DriverArmCotexM4::uart_config_t uart6_config = {
     .baudrate = 115200
 };
 
-static DriverArmCotexM4::uart_state_t uart1_state = {0};
-static DriverArmCotexM4::uart_state_t uart2_state = {0};
-static DriverArmCotexM4::uart_state_t uart6_state = {0};
+static DriverArmCotexM4::uart_state_t uart1_state = {};
+static DriverArmCotexM4::uart_state_t uart2_state = {};
+static DriverArmCotexM4::uart_state_t uart6_state = {};
 
 static const DriverArmCotexM4::devfs_handle_t uart1_handle = {
     .config = &uart1_config,
@@ -273,8 +273,8 @@ void DriverArmCotexM4::DriverUART::uart_write_byte_for_polling(struct uart *uart
  while (uart_write_complete(uart) == 0) spin(1);
 }
 
-void DriverArmCotexM4::DriverUART::uart_write_buf(struct uart *uart, char *buf, uint8_t len) {
-  while (len-- > 0) uart_write_byte_for_polling(uart, *(uint8_t *) buf++);
+void DriverArmCotexM4::DriverUART::uart_write_buf(struct uart *uart, const char *buf, uint8_t len) {
+  while (len-- > 0) uart_write_byte_for_polling(uart, (uint8_t) *buf++);
 }
 
 
@@ -500,7 +500,7 @@ void DriverArmCotexM4::__enable_irq(void)
     __asm volatile ("cpsie i" ::: "memory");
 }
 
-void DriverArmCotexM4::DriverUART::uart_write_int16(int16_t value)
+void DriverArmCotexM4::DriverUART::uart_write_int16(struct uart *uart, int16_t value)
 {
     uint32_t magnitude = value < 0
         ? (uint32_t)(-(int32_t)value)
@@ -509,7 +509,7 @@ void DriverArmCotexM4::DriverUART::uart_write_int16(int16_t value)
     uint8_t count = 0;
 
     if (value < 0) {
-        uart_write_byte_for_polling(UART1, '-');
+        uart_write_byte_for_polling(uart, '-');
     }
 
     do {
@@ -519,6 +519,6 @@ void DriverArmCotexM4::DriverUART::uart_write_int16(int16_t value)
 
     while (count != 0) {
         uart_write_byte_for_polling(
-            UART1, (uint8_t)digits[--count]);
+                uart, (uint8_t)digits[--count]);
     }
 }

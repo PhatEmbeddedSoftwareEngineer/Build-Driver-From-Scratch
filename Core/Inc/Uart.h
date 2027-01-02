@@ -126,7 +126,7 @@ namespace DriverArmCotexM4 {
         static uint8_t s_uart1_dmarx_buf[2][UART1_DMA_RX_BUF_SIZE] __attribute__((section(".ARM.__at_0x24000000")));
         static uint8_t s_uart1_dmatx_buf[UART1_DMA_TX_BUF_SIZE] __attribute__((section(".ARM.__at_0x24000080")));
 
-        uart_device_t s_uart_dev[3] = {0}; // uart1, uart2, uart6
+        uart_device_t s_uart_dev[3] = {}; // uart1, uart2, uart6
         uint32_t s_UartTxRxCount[6] = {0}; // uart1, uart2, uart6
 
         FIFO fifo;
@@ -138,7 +138,7 @@ namespace DriverArmCotexM4 {
         void uart_dma2_reTransmit(struct uart *uart, uint32_t source, uint16_t length);
         void uart_write_byte_for_interrupt(struct uart *uart, uint8_t byte);
         void uart_write_byte_for_polling(struct uart *uart, uint8_t byte);
-        void uart_write_buf(struct uart *uart, char *buf, uint8_t len);
+        void uart_write_buf(struct uart *uart, const char *buf, uint8_t len);
         bool uart_write_complete(struct uart *uart);
         bool uart_write_ready(struct uart *uart);
         bool uart_read_ready(struct uart *uart);
@@ -161,7 +161,7 @@ namespace DriverArmCotexM4 {
         void uart_dmarx_idle_isr(uint8_t uart_id);
         void uart_dmatx_done_isr(uint8_t uart_id);
         void uart_poll_dma_tx(uint8_t uart_id);
-        void uart_write_int16(int16_t value);
+        void uart_write_int16(struct uart *uart, int16_t value);
     };
 
 };

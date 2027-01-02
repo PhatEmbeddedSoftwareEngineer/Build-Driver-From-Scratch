@@ -46,17 +46,17 @@ void ADXL345::adxl_init() const
     spi.spi_gpio_init();
     spi.spi_config();
 
-    adxl_read(DEVID, &device_id, 1);
+    // adxl_read(DEVID, &device_id, 1);
     
-    while (device_id != ADXL346_DEVID)
-    {
-        // Sensor communication error
-        adxl_read(DEVID, &device_id, 1);
-        spin(100);
-        //return;
-    }
-    char buffer[] = "connect ADXL345 sucess\n";
-    uartPollingMode.uart_write_buf(UART1,buffer, sizeof(buffer)-1);
+    // while (device_id != ADXL346_DEVID)
+    // {
+    //     // Sensor communication error
+    //     adxl_read(DEVID, &device_id, 1);
+    //     spin(100);
+    //     //return;
+    // }
+    // char buffer[] = "connect ADXL345 sucess\n";
+    // uartPollingMode.uart_write_buf(UART1,buffer, sizeof(buffer)-1);
 
     adxl345_set_rate(ADXL345_RATE_100);
     adxl345_set_spi_wire(ADXL345_SPI_WIRE_4);
@@ -81,13 +81,13 @@ void ADXL345::run() const
     int16_t y = (int16_t)(((uint16_t)data_rx[3] << 8) | data_rx[2]);
     int16_t z = (int16_t)(((uint16_t)data_rx[5] << 8) | data_rx[4]);
 
-    uartPollingMode.uart_write_buf(UART1,"X: ", 3);
-    uartPollingMode.uart_write_int16(x);
-    uartPollingMode.uart_write_buf(UART1,", Y: ",5);
-    uartPollingMode.uart_write_int16(y);
-    uartPollingMode.uart_write_buf(UART1,", Z: ",5);
-    uartPollingMode.uart_write_int16(z);
-    uartPollingMode.uart_write_buf(UART1,"\r\n",2);
+    uartPollingMode.uart_write_buf(UART2, "X: ", 3);
+    uartPollingMode.uart_write_int16(UART2, x);
+    uartPollingMode.uart_write_buf(UART2, ", Y: ", 5);
+    uartPollingMode.uart_write_int16(UART2, y);
+    uartPollingMode.uart_write_buf(UART2, ", Z: ", 5);
+    uartPollingMode.uart_write_int16(UART2, z);
+    uartPollingMode.uart_write_buf(UART2, "\r\n", 2);
 }
 
 void ADXL345::adxl345_set_rate(adxl345_rate_t rate) const
@@ -133,8 +133,9 @@ void ADXL345::adxl345_set_full_resolution(adxl345_bool_t enable) const
 void ADXL345::adxl345_set_data_format(uint8_t range) const
 {
     uint8_t _byte;
-    this->adxl_read(DATAFORMATAD, &_byte, 1);                                                                       /* clear rate */
-    _byte |= (range);
+    this->adxl_read(DATAFORMATAD, &_byte, 1);
+    _byte &= (uint8_t)~0x03U;
+    _byte |= range & 0x03U;
 
     this->adxl_write(DATAFORMATAD, _byte);
 }

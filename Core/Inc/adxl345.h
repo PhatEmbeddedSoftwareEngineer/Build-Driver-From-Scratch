@@ -8,8 +8,8 @@
 
 #define DATAFORMAT4G  0x01
 #define DATAFORMAT2G  0x00
-#define DATAFORMAT8G  0x10
-#define DATAFORMAT16G  0x11
+#define DATAFORMAT8G  0x02
+#define DATAFORMAT16G  0x03
 #define DATAFORMATAD  0x31
 #define START_ADD 0x32
 #define DEVID         0x00
