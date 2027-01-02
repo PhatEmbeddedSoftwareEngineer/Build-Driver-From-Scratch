@@ -383,7 +383,20 @@ This video records an earlier bare-metal SPI test using an ADXL345 and shows liv
 
 #### Activity detection milestone
 
-**Hardware test passed:** ADXL345 activity detection now reports `has activity` on UART2 when the activity source is detected. For the demo, gently touch or tap the sensor module; that movement should trigger the message. The firmware enables AC-coupled activity detection on all three axes using `ACT_INACT_CTL` (`0x27`), sets `THRESH_ACT` (`0x24`) to 10 counts (approximately 625 mg at 62.5 mg/LSB), enables the activity source in `INT_ENABLE` (`0x2E`, bit 4), and polls `INT_SOURCE` (`0x30`) every 100 ms. The interrupt output pins are not required for this polling-based check.
+**Hardware test passed:** gently touching or tapping the sensor module creates movement that triggers the `has activity` message on UART2.
+
+The activity feature is configured and checked through these registers:
+
+| Register | Address | Firmware setting | Purpose |
+|---|---:|---|---|
+| `BW_RATE` | `0x2C` | `0x0A` (100 Hz) | Samples acceleration at 100 Hz, or once every 10 ms |
+| `ACT_INACT_CTL` | `0x27` | `0xF0` | Enables AC-coupled activity detection on X, Y, and Z |
+| `THRESH_ACT` | `0x24` | `10` counts | Sets the activity threshold to about 625 mg (62.5 mg/LSB) |
+| `INT_ENABLE` | `0x2E` | Bit 4 (`ACTIVITY`) | Enables the activity status source |
+| `INT_SOURCE` | `0x30` | Read bit 4 | Reports activity; reading this register clears the latched source |
+| `POWER_CTL` | `0x2D` | Bit 3 (`MEASURE`) | Starts measurement after configuration |
+
+With AC coupling selected, movement is detected from acceleration changes rather than the steady gravity component. Activity on any enabled axis that exceeds the configured threshold sets the `ACTIVITY` status bit. The main loop polls `INT_SOURCE` every **100 ms** using the 1 ms SysTick time base, then prints `has activity` over UART2 when bit 4 is set. The sensor samples at 100 Hz (10 ms intervals), so the nominal wait for the next firmware check is up to about **100 ms**, in addition to sensor processing and UART transmission time. The activity status remains latched until `INT_SOURCE` is read, so the firmware does not need to poll at the sensor's full sample rate. This implementation polls the status register; it does not require wiring INT1 or INT2 to the MCU.
 
 [Watch the ADXL345 activity detection test](docs/videos/adxl345-activity-detection.mp4)
 
