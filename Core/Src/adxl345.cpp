@@ -57,18 +57,21 @@ void ADXL345::adxl_init() const
     // }
     // char buffer[] = "connect ADXL345 sucess\n";
     // uartPollingMode.uart_write_buf(UART1,buffer, sizeof(buffer)-1);
-
+    adxl345_reset();
     adxl345_set_rate(ADXL345_RATE_100);
     adxl345_set_spi_wire(ADXL345_SPI_WIRE_4);
     adxl345_set_interrupt_active_level(ADXL345_INTERRUPT_ACTIVE_LEVEL_LOW);
     adxl345_set_full_resolution(ADXL345_BOOL_TRUE);
     //set data format in adxl345
     adxl345_set_data_format(DATAFORMAT16G);// +-16g
+    adxl345_activity_mode(AC_COUPLE_ACTIVITY);
+    adxl345_set_thresh_adct(10); // 625mg/lsb
+    adxl345_set_int_enable(BIT(4));
 
-    adxl_write(POWERCTRL,RESET);
+    
 
     //measure mode in power ctrl
-	adxl_write(POWERCTRL,MEASUREMODE);
+	adxl345_reg_power_ctl(MEASUREMODE);
 }
 
 void ADXL345::run() const
@@ -138,4 +141,56 @@ void ADXL345::adxl345_set_data_format(uint8_t range) const
     _byte |= range & 0x03U;
 
     this->adxl_write(DATAFORMATAD, _byte);
+}
+
+void ADXL345::adxl345_reg_power_ctl(uint8_t bit) const 
+{
+    uint8_t _byte;
+    this->adxl_read(POWERCTRL, &_byte, 1);
+    _byte &= ~ ( bit);
+    _byte |= bit;
+    this->adxl_write(POWERCTRL, _byte);
+}
+
+void ADXL345::adxl345_reset() const
+{
+    uint8_t _byte;
+    _byte = RESET;
+    this->adxl_write(POWERCTRL, _byte);
+}
+
+void ADXL345::adxl345_activity_mode(uint8_t mode) const 
+{
+    uint8_t _byte;
+    this->adxl_read(ACT_INACT_CTL, &_byte, 1);
+   _byte &= ~ ( mode);
+    _byte |= mode;
+
+    this->adxl_write(ACT_INACT_CTL, _byte);
+}
+
+void ADXL345::adxl345_set_thresh_adct(uint8_t time) const 
+{
+    uint8_t _byte;
+    this->adxl_read(THRESH_ACT, &_byte, 1);
+    _byte = time;
+
+    this->adxl_write(THRESH_ACT, _byte);
+}
+
+void ADXL345::adxl345_set_int_enable(uint8_t bit) const 
+{
+    uint8_t _byte;
+    this->adxl_read(INT_ENABLE, &_byte, 1);
+    _byte &= ~ bit;
+    _byte |= bit;
+
+    this->adxl_write(INT_ENABLE, _byte);   
+}
+
+uint8_t ADXL345::getStatus_Activity() const 
+{
+    uint8_t _byte;
+    this->adxl_read(INT_SOURCE, &_byte, 1);
+    return _byte;
 }

@@ -19,6 +19,12 @@
 #define POWERCTRL     0x2D
 #define RESET         0x00
 #define MEASUREMODE   0x08
+#define ACT_INACT_CTL 0x27
+#define AC_COUPLE_ACTIVITY BIT(7) | BIT(6) | BIT(5) | BIT(4)
+#define THRESH_ACT  0x24
+#define INT_ENABLE 0x2E
+#define INT_SOURCE 0x30
+
 
 typedef enum
 {
@@ -83,6 +89,13 @@ public:
     void adxl345_set_interrupt_active_level(adxl345_interrupt_active_level_t active_level) const;
     void adxl345_set_full_resolution(adxl345_bool_t enable) const;
     void adxl345_set_data_format(uint8_t range) const;
+    void adxl345_reg_power_ctl(uint8_t bit) const;
+    void adxl345_reset() const;
+    void adxl345_activity_mode(uint8_t mode) const;
+    void adxl345_set_thresh_adct(uint8_t time) const;
+    void adxl345_set_int_enable(uint8_t bit) const;
+
+    uint8_t getStatus_Activity() const;
 
     static const ADXL345& getInstance()
     {
